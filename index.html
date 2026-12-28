@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="hr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src blob:; style-src 'self'; img-src 'self' data:; connect-src wss: ws://localhost:* ws://127.0.0.1:* https://api.open-meteo.com; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#12181B">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<title>Termostat Botić</title>
+</head>
+<body>
+<section id="login" hidden>
+  <h1>Termostat Botić</h1>
+  <form id="loginForm" autocomplete="on">
+    <label>Broker (wss://…)<input id="url" required placeholder="wss://….emqxsl.com:8084/mqtt" autocomplete="url"></label>
+    <label>Korisnik<input id="user" required autocomplete="username"></label>
+    <label>Lozinka<input id="pass" type="password" required autocomplete="current-password"></label>
+    <label>ID uređaja<input id="devid" required value="botic"></label>
+    <label class="inline"><input id="remember" type="checkbox"> Zapamti lozinku na ovom uređaju</label>
+    <button class="btn on">Spoji</button>
+    <p id="loginErr" class="bad" role="alert"></p>
+  </form>
+</section>
+
+<main id="app" hidden>
+  <section id="tab-home">
+    <div class="row"><span id="hum" class="dim">Dnevni boravak</span><span id="conn" class="dim">spajanje…</span></div>
+    <div class="big"><span id="tInt">--</span><small id="tDec"></small></div>
+    <div id="status" class="status"></div>
+    <div class="pan row">
+      <button id="minus" class="btn step" aria-label="Hladnije">−</button>
+      <div class="mid"><div id="target" class="num">–</div><div class="dim">zadano</div></div>
+      <button id="plus" class="btn step" aria-label="Toplije">+</button>
+    </div>
+    <div class="row">
+      <button id="boost" class="btn">Pojačaj 1 h</button>
+      <button id="away" class="btn">Odsutan</button>
+      <button id="modeBtn" class="btn">Način</button>
+    </div>
+    <div id="modeBox" class="row" hidden>
+      <button class="btn" data-mode="2">Raspored</button><button class="btn" data-mode="1">Ručno</button><button class="btn" data-mode="0">Isključeno</button>
+    </div>
+    <div id="awayBox" class="pan" hidden>
+      <label>Odsutan do datuma<input id="awayDate" type="date"></label>
+      <div class="row"><button id="awayGo" class="btn on">Uključi</button><button id="awayInf" class="btn">Do otkazivanja</button></div>
+    </div>
+    <div class="pan"><div class="dim">Sljedeća promjena</div><div id="next" class="mednum">–</div></div>
+    <div class="pan row">
+      <div><div id="outNow" class="mednum">–</div><div id="outPlace" class="dim">Mjesto se bira na termostatu</div></div>
+      <div id="clock" class="mednum"></div>
+    </div>
+  </section>
+
+  <section id="tab-wx" hidden>
+    <h2 id="wxTitle">Prognoza</h2>
+    <div class="pan"><svg id="wxSvg" viewBox="0 0 330 140" role="img" aria-label="Temperatura sljedećih 12 sati"></svg></div>
+    <div id="wxDays"></div>
+  </section>
+
+  <section id="tab-sched" hidden>
+    <div id="dayTabs" class="row tight"></div>
+    <div class="pan"><svg id="schedSvg" viewBox="0 0 330 150" role="img" aria-label="Raspored dana, dodirnite razdoblje"></svg></div>
+    <div class="pan row"><button id="startLess" class="btn step small" aria-label="Ranije">−</button><span id="startText"></span><button id="startMore" class="btn step small" aria-label="Kasnije">+</button></div>
+    <div class="pan row"><button id="tempLess" class="btn step small" aria-label="Hladnije">−</button><span id="tempText"></span><button id="tempMore" class="btn step small" aria-label="Toplije">+</button></div>
+    <div class="row"><button id="addBlock" class="btn">Dodaj razdoblje</button><button id="delBlock" class="btn">Obriši</button></div>
+    <div class="row"><button id="copyDay" class="btn">Kopiraj na pon–pet</button></div>
+    <div class="row"><button id="saveSched" class="btn">Spremi na termostat</button></div>
+    <p id="schedMsg" class="dim" role="status"></p>
+  </section>
+
+  <section id="tab-stats" hidden>
+    <div id="statTabs" class="row"><button class="btn on" data-s="0">24 sata</button><button class="btn" data-s="1">8 dana</button><button class="btn" data-s="2">Učenje</button></div>
+    <div id="stat0">
+      <div class="row"><span class="dim">dodirnite graf</span><b id="histCur"></b></div>
+      <div class="pan">
+        <svg id="histSvg" viewBox="0 0 330 260" role="img" aria-label="Temperatura, zadana temperatura i vlaga u zadnja 24 sata"></svg>
+        <div class="dim legend">— izmjereno <span class="heat">┄ zadano</span> <span class="cool">— vlaga</span> <span class="heat">▮</span> kotao radi</div>
+      </div>
+      <div class="pan"><div id="today"></div><div id="range" class="dim"></div></div>
+    </div>
+    <div id="stat1" hidden>
+      <p class="dim">Sati grijanja po danu, srednja vanjska temperatura i broj paljenja</p>
+      <div class="pan"><svg id="weekSvg" viewBox="0 0 330 230" role="img" aria-label="Sati grijanja u zadnjih 8 dana"></svg></div>
+    </div>
+    <div id="stat2" hidden>
+      <div class="pan"><div class="dim">Kotao gasi prije zadane temperature</div><div id="lead" class="huge heat">–</div></div>
+      <div class="pan"><div class="dim">Brzina zagrijavanja prostorije</div><div id="rate" class="huge">–</div><div id="eta" class="dim"></div></div>
+      <p id="runLine" class="dim"></p>
+    </div>
+  </section>
+
+  <section id="tab-set" hidden>
+    <div class="pan row"><span>Korekcija senzora</span><span class="stepper"><button id="corrLess" class="btn step small" aria-label="Manje">−</button><b id="corr">–</b><button id="corrMore" class="btn step small" aria-label="Više">+</button></span></div>
+    <div class="pan row"><span>Zaštita od smrzavanja</span><span class="stepper"><button id="frostLess" class="btn step small" aria-label="Manje">−</button><b id="frost">–</b><button id="frostMore" class="btn step small" aria-label="Više">+</button></span></div>
+    <div class="pan row"><span>Predgrijavanje</span><button id="preOn" class="btn narrow">–</button></div>
+    <div class="pan"><div>Mjesto</div><div id="placeName" class="dim">nije odabrano</div></div>
+    <div class="pan"><div>Termostat</div><div id="info" class="dim"></div></div>
+    <div class="row"><button id="logout" class="btn">Odjava</button></div>
+  </section>
+
+  <nav id="tabs">
+    <button data-tab="home" class="on">Početna</button><button data-tab="wx">Prognoza</button><button data-tab="sched">Raspored</button><button data-tab="stats">Statistika</button><button data-tab="set">Postavke</button>
+  </nav>
+</main>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="vendor/mqtt.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

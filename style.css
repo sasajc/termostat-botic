@@ -1,0 +1,36 @@
+:root{--bg:#12181B;--pan:#1C2529;--line:#33424A;--fg:#F1EEE6;--dim:#9FB0B5;--heat:#FF8A3C;--cool:#6CB6D9;--bad:#FF6B5E}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.4 "Segoe UI",system-ui,sans-serif;color-scheme:dark}
+main,#login{max-width:480px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 16px) 16px 96px}
+section{display:flex;flex-direction:column;gap:12px}
+h1{font-size:22px}h2{font-size:20px;font-weight:400;margin:0}p{margin:0}
+button,input{font:inherit;color:inherit}
+input{width:100%;min-height:44px;background:var(--pan);border:1px solid var(--line);border-radius:10px;padding:10px}
+label{display:block;color:var(--dim);font-size:13px;margin:8px 0}
+label.inline{display:flex;gap:8px;align-items:center}label.inline input{width:auto;min-height:0}
+.row{display:flex;gap:10px;align-items:center;justify-content:space-between}
+.row.tight{gap:4px}
+.pan{background:var(--pan);border-radius:14px;padding:12px 14px}
+.btn{flex:1;min-width:0;min-height:56px;background:var(--pan);border:1px solid var(--line);border-radius:12px;font-weight:600;cursor:pointer;white-space:pre-line;padding:6px}
+.btn.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.btn:disabled{opacity:.35}
+.step{flex:0 0 76px;min-height:64px;font-size:34px;font-weight:400}
+.step.small{flex:0 0 56px;min-height:52px;font-size:24px}
+.narrow{flex:0 0 130px}
+.stepper{display:flex;align-items:center;gap:10px}.stepper b{min-width:52px;text-align:center}
+.dim{color:var(--dim)}.heat{color:var(--heat)}.cool{color:var(--cool)}.bad{color:var(--bad)}
+.big{font-size:110px;font-weight:600;line-height:1}.big small{font-size:46px}
+.status{font-size:20px;font-weight:600;min-height:28px}
+.mid{text-align:center}.num{font-size:40px}.mednum{font-size:26px}.huge{font-size:52px}
+.legend{font-size:12px}
+svg{display:block;width:100%;fill:var(--dim);font-size:11px}
+svg text.val{fill:var(--fg)}
+#histSvg{touch-action:pan-y}#histSvg *{pointer-events:none}
+#schedSvg rect{cursor:pointer}
+#wxDays{display:flex;flex-direction:column;gap:12px}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);max-width:480px;margin:0 auto}
+nav button{flex:1;min-width:0;background:none;border:0;padding:18px 0;font-size:12px;color:var(--dim);cursor:pointer}
+nav button.on{color:var(--fg);box-shadow:inset 0 3px var(--heat)}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none}
+#toast.show{opacity:1}
