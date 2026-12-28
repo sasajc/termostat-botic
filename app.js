@@ -12,7 +12,7 @@ const STORE = "botic_";  // the home thermostat's app may share the same web add
 let client = null, base = "", online = false;
 let st = null, sched = null, presets = null, hist = null, histH = null, histX = null, stats = null, place = null;
 let wx = null, past = null;
-let curDay = new Date().getDay(), sel = 0, edited = false, statTab = 0, pick = null;  // pick = picked sample time (ms)
+let curDay = new Date().getDay(), sel = 0, draft = null, copyMask = 0, statTab = 0, pick = null;  // pick = picked sample time (ms)
 
 function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("show"); setTimeout(() => t.classList.remove("show"), 2200); }
 const pad = (n) => String(n).padStart(2, "0");
@@ -28,7 +28,7 @@ function svg(parent, name, attrs, text) {
   return e;
 }
 const line = (s, x1, y1, x2, y2, stroke) => svg(s, "line", { x1, y1, x2, y2, stroke });
-const COL = { fg: "#F1EEE6", heat: "#FF8A3C", cool: "#6CB6D9", line: "#33424A", bar: "#44565E" };
+const COL = { fg: "#F4F5F7", heat: "#F0983E", cool: "#6CC8FA", line: "#3A3E48", bar: "#4A5060" };
 function skyIcon(c) { return c <= 0 ? "☀" : c <= 2 ? "⛅" : c === 3 ? "☁" : c <= 48 ? "🌫" : (c >= 71 && c <= 77) || c === 85 || c === 86 ? "🌨" : c >= 95 ? "⛈" : "🌧"; }
 
 // ---------- schedule wire format: "min:temp,min:temp;..." (7 days, Sunday first) ----------
@@ -55,7 +55,7 @@ function showLogin(err) { $("login").hidden = false; $("app").hidden = true; if 
 
 function connect(url, user, pass, id) {
   base = "termostat/" + id;
-  st = sched = presets = hist = histH = histX = stats = place = wx = past = null; edited = false;
+  st = sched = presets = hist = histH = histX = stats = place = wx = past = draft = null;
   $("loginErr").textContent = "";
   if (client) client.end(true);
   if (!/^wss:\/\//.test(url) && !/^ws:\/\/(localhost|127\.0\.0\.1)/.test(url)) return showLogin("Dopušten je samo wss://");
@@ -78,7 +78,7 @@ function onMessage(sub, msg) {
   try {
     if (sub === "status") online = msg === "online";
     else if (sub === "state") st = JSON.parse(msg);
-    else if (sub === "sched") { const s = parseSched(msg); if (s && !edited) sched = s; }
+    else if (sub === "sched") { const s = parseSched(msg); if (s) sched = s; }
     else if (sub === "presets") { const p = msg.split(",").map(Number); if (p.length === 3) presets = p; }
     else if (sub === "hist") hist = series(msg);
     else if (sub === "histh") histH = series(msg);
@@ -136,26 +136,43 @@ function statusText() {
   return (st.pre ? "Predgrijavanje" : h + (st.ov ? ", privremeno" : ", raspored")) + " do " + hm(nextBlock(new Date()).m);
 }
 
+const SKY_NAME = (c) => c <= 0 ? "Vedro" : c <= 2 ? "Djelomice oblačno" : c === 3 ? "Oblačno" : c <= 48 ? "Magla" : (c >= 71 && c <= 77) || c === 85 || c === 86 ? "Snijeg" : c >= 95 ? "Grmljavina" : "Kiša";
+// 270° scale from 10 to 30 °C, as on the thermostat: the arc is the room, the dot is the target
+function drawDial(temp, target, color) {
+  const s = $("dial"); s.replaceChildren();
+  const at = (v) => (135 + 270 * (clamp(v, 10, 30) - 10) / 20) * Math.PI / 180;
+  const xy = (a) => (140 + 125 * Math.cos(a)).toFixed(1) + " " + (135 + 125 * Math.sin(a)).toFixed(1);
+  const arc = (v, stroke, width, opacity) => svg(s, "path", { d: "M" + xy(at(10)) + "A125 125 0 " + (at(v) - at(10) > Math.PI ? 1 : 0) + " 1 " + xy(at(v)), fill: "none", stroke, "stroke-width": width, "stroke-linecap": "round", opacity });
+  arc(30, "#2D3139", 16, 1);
+  if (temp !== null) { arc(temp, color, 30, 0.16); arc(temp, color, 16, 1); }
+  if (target !== null) { const [cx, cy] = xy(at(target)).split(" "); svg(s, "circle", { cx, cy, r: 13, fill: COL.heat }); }
+}
+
 function renderHome() {
   const now = new Date();
   $("clock").textContent = hm(now.getHours() * 60 + now.getMinutes());
+  $("date").textContent = DAY_FULL[now.getDay()] + ", " + now.toLocaleDateString("hr", { day: "numeric", month: "long" });
   if (wx) {
     $("outNow").textContent = skyIcon(wx.current.weather_code) + " " + Math.round(wx.current.temperature_2m) + "°";
-    $("outPlace").textContent = place.name + ", danas " + Math.round(wx.daily.temperature_2m_max[0]) + "° / " + Math.round(wx.daily.temperature_2m_min[0]) + "°";
+    $("outPlace").textContent = place.name;
+    $("sky").textContent = SKY_NAME(wx.current.weather_code);
+    $("outRange").textContent = Math.round(wx.daily.temperature_2m_max[0]) + "° / " + Math.round(wx.daily.temperature_2m_min[0]) + "°";
   }
-  if (!st) return;
-  const t = st.sensor ? st.t.toFixed(1).split(".") : ["--", ""];
-  $("tInt").textContent = t[0];
-  $("tDec").textContent = st.sensor ? "," + t[1] + "°" : "";
-  $("hum").textContent = "Dnevni boravak" + (st.sensor ? " · " + st.h + " % vlage" : "");
-  const s = $("status"); s.textContent = "● " + statusText();
-  s.className = "status " + (!st.sensor || !st.act || st.norise ? "bad" : st.heat ? "heat" : "dim");
+  if (!st) { drawDial(null, null); return; }
+  $("temp").textContent = st.sensor ? num(st.t) + "°" : "--";
+  $("hum").textContent = st.sensor ? st.h + " % vlage" : "nema senzora";
+  const bad = !st.sensor || !st.act || st.norise, hot = st.heat && !bad;
+  const s = $("status"); s.textContent = statusText(); s.className = bad ? "bad" : "";
+  const chip = $("chip"); chip.textContent = bad ? "PROVJERI" : st.mode === 0 ? "ISKLJUČENO" : hot ? "GRIJE" : "MIRUJE";
+  chip.className = hot ? "hot" : bad ? "bad" : "";
+  drawDial(st.sensor ? st.t : null, st.mode === 0 ? null : st.target, hot ? COL.heat : COL.cool);
   $("target").textContent = st.mode === 0 ? "–" : num(st.target) + "°";
   const adj = st.mode === 1 || (st.mode === 2 && !st.boost && !st.away);
   $("minus").disabled = $("plus").disabled = !adj;
-  $("boost").textContent = st.boost > 0 ? "Prekini\npojačanje" : "Pojačaj\n1 h"; $("boost").classList.toggle("on", st.boost > 0);
-  $("away").textContent = st.away > 0 ? "Vratio\nsam se" : "Odsutan"; $("away").classList.toggle("on", st.away > 0);
-  $("modeBtn").textContent = "Način\n" + MODE_NAME[st.mode];
+  const tile = (id, text, on) => { $(id).querySelector("span").textContent = text; $(id).classList.toggle("on", on); };
+  tile("boost", st.boost > 0 ? "Prekini" : "Pojačaj 1 h", st.boost > 0);
+  tile("away", st.away > 0 ? "Vratio sam se" : "Odsutan", st.away > 0);
+  tile("modeBtn", MODE_NAME[st.mode], false);
   document.querySelectorAll("#modeBox button").forEach((b) => b.classList.toggle("on", Number(b.dataset.mode) === st.mode));
   let next = "–";
   if (st.mode === 0) next = "Grijanje je isključeno";
@@ -189,40 +206,64 @@ function renderWx() {
   }
 }
 
+const periodName = (m) => m < 300 ? "Noć" : m < 480 ? "Jutro" : m < 960 ? "Dan" : m < 1260 ? "Večer" : "Spavanje";
+const endOf = (day, i) => i + 1 < day.length ? day[i + 1].m : 1440;
+const copyOfSched = () => sched.map((d) => d.map((b) => ({ ...b })));
+function closePanels() { draft = null; $("editor").hidden = true; $("copyBox").hidden = true; }
 function renderSched() {
   const tabs = $("dayTabs"); tabs.replaceChildren();
   for (const d of DAY_ORDER) {
     const b = el("button", "btn" + (d === curDay ? " on" : ""), DAY_SHORT[d]);
-    b.onclick = () => { curDay = d; sel = 0; renderSched(); };
+    b.onclick = () => { curDay = d; closePanels(); renderSched(); };
     tabs.append(b);
   }
   const s = $("schedSvg"); s.replaceChildren();
-  for (const id of ["startLess", "startMore", "tempLess", "tempMore", "addBlock", "delBlock", "copyDay", "saveSched"]) $(id).disabled = !sched;
-  if (!sched) { $("startText").textContent = "Čeka se raspored s termostata"; $("tempText").textContent = ""; return; }
+  const list = $("periods"); list.replaceChildren();
+  $("copyOpen").disabled = !sched;
+  $("addBlock").disabled = !sched || sched[curDay].length >= MAXB;
+  if (!sched) { list.append(el("p", "dim", "Čeka se raspored s termostata")); return; }
   const day = sched[curDay];
-  sel = clamp(sel, 0, day.length - 1);
   day.forEach((b, i) => {
-    const x = b.m * 330 / 1440, e = (i + 1 < day.length ? day[i + 1].m : 1440) * 330 / 1440;
-    const top = 130 - (clamp(b.t, 10, 26) - 10) * 6.5;
-    const r = svg(s, "rect", { x: x + 0.5, y: top, width: Math.max(1, e - x - 1), height: 132 - top, rx: 3, fill: i === sel ? COL.heat : COL.bar });
-    const hit = svg(s, "rect", { x, y: 0, width: Math.max(2, e - x), height: 132, fill: "transparent" });
-    r.onclick = hit.onclick = () => { sel = i; renderSched(); };
-    if (e - x > 26) svg(s, "text", { x: (x + e) / 2, y: top - 6, "text-anchor": "middle", class: "val", "pointer-events": "none" }, Math.round(b.t * 10) / 10 + "°");
-    if (e - x > 30) svg(s, "text", { x: x + 1, y: 146 }, hm(b.m));
+    const x = b.m * 330 / 1440, e = endOf(day, i) * 330 / 1440;
+    svg(s, "rect", { x: x + 0.5, y: 4, width: Math.max(1, e - x - 2), height: 28, rx: 5, fill: COL.bar }).onclick = () => openEditor(i);
+    if (e - x > 24) svg(s, "text", { x: (x + e) / 2, y: 22, "text-anchor": "middle", class: "val", "pointer-events": "none" }, Math.round(b.t * 10) / 10 + "°");
+    const row = el("button", "btn period");
+    row.append(el("span", "", periodName(b.m)), el("span", "", hm(b.m) + " – " + (endOf(day, i) === 1440 ? "24:00" : hm(endOf(day, i)))), el("span", "", num(b.t) + "°"));
+    row.onclick = () => openEditor(i);
+    list.append(row);
   });
-  $("startText").textContent = "Počinje u " + hm(day[sel].m);
-  $("tempText").textContent = "Temperatura " + num(day[sel].t) + "°";
-  $("startLess").disabled = $("startMore").disabled = sel === 0;
-  $("delBlock").disabled = sel === 0;
-  $("addBlock").disabled = day.length >= MAXB;
-  $("saveSched").classList.toggle("on", edited);
+  for (let h = 0; h <= 24; h += 6) svg(s, "text", { x: h * 330 / 24, y: 46, "text-anchor": h === 0 ? "start" : h === 24 ? "end" : "middle" }, pad(h));
 }
-function changed() { edited = true; $("schedMsg").textContent = "Nespremljene izmjene"; renderSched(); }
-function moveStart(d) {
-  const day = sched[curDay], s = day[sel].m + d;
-  if (sel > 0 && s > day[sel - 1].m && s < (sel + 1 < day.length ? day[sel + 1].m : 1440)) { day[sel].m = s; changed(); }
+function openEditor(i, from) {
+  draft = from || copyOfSched(); sel = i;
+  const day = draft[curDay], b = day[i], last = i === day.length - 1;
+  $("copyBox").hidden = true; $("editor").hidden = false; $("edErr").textContent = "";
+  $("edTitle").textContent = DAY_FULL[curDay] + " – " + periodName(b.m);
+  $("edFrom").value = hm(b.m); $("edFrom").disabled = i === 0;
+  $("edTo").value = last ? "" : hm(endOf(day, i)); $("edTo").disabled = last;
+  $("edTemp").value = b.t.toFixed(1);
+  $("edDel").disabled = i === 0;
+  $("editor").scrollIntoView({ block: "nearest" });
 }
-function moveTemp(d) { const b = sched[curDay][sel]; b.t = clamp(b.t + d, 5, 30); changed(); }
+const minutes = (v) => { const [h, m] = v.split(":").map(Number); return h * 60 + m; };
+// same rules as setBlock() in the thermostat: "to" moves the start of the next period, neighbours must not overlap
+function setBlock(day, i, from, to, t) {
+  const last = i === day.length - 1;
+  if (i === 0) from = 0; else if (!(from > day[i - 1].m)) return false;
+  if (last) to = 1440; else if (!(to < (i + 2 < day.length ? day[i + 2].m : 1440))) return false;
+  if (!(from < to) || !(t >= 5 && t <= 30)) return false;
+  day[i] = { m: from, t };
+  if (!last) day[i + 1].m = to;
+  return true;
+}
+function sendSched(next) {
+  if (!pub("sched", formatSched(next))) return false;
+  sched = next; closePanels(); renderSched(); toast("Raspored spremljen");
+  return true;
+}
+function paintCopy() {
+  document.querySelectorAll("#copyDays button").forEach((b) => b.classList.toggle("on", !!(copyMask >> Number(b.dataset.day) & 1)));
+}
 
 function renderStats() {
   document.querySelectorAll("#statTabs button").forEach((b) => b.classList.toggle("on", Number(b.dataset.s) === statTab));
@@ -316,8 +357,9 @@ function renderSet() {
 
 // ---------- wiring ----------
 $("tabs").onclick = (e) => {
-  const t = e.target.dataset.tab; if (!t) return;
-  document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("on", b === e.target));
+  const hit = e.target.closest("button"); if (!hit) return;
+  const t = hit.dataset.tab;
+  document.querySelectorAll("#tabs button").forEach((b) => b.classList.toggle("on", b === hit));
   for (const id of ["home", "wx", "sched", "stats", "set"]) $("tab-" + id).hidden = id !== t;
   window.scrollTo(0, 0);
 };
@@ -347,19 +389,44 @@ $("awayGo").onclick = () => {
 };
 $("modeBtn").onclick = () => { $("modeBox").hidden = !$("modeBox").hidden; };
 $("modeBox").onclick = (e) => { const m = e.target.dataset.mode; if (m !== undefined && pub("mode", m)) $("modeBox").hidden = true; };
-$("startLess").onclick = () => moveStart(-15);
-$("startMore").onclick = () => moveStart(15);
-$("tempLess").onclick = () => moveTemp(-0.5);
-$("tempMore").onclick = () => moveTemp(0.5);
-$("addBlock").onclick = () => {
-  const day = sched[curDay], b = day[sel], end = sel + 1 < day.length ? day[sel + 1].m : 1440;
-  const m = b.m + Math.floor((end - b.m) / 30) * 15;  // middle of the selected block, on a 15 min step
-  if (m <= b.m) return toast("Nema mjesta za novo razdoblje");
-  day.splice(sel + 1, 0, { m, t: b.t }); sel++; changed();
+for (let t = 5; t <= 30; t += 0.5) $("edTemp").append(new Option(num(t) + "°", t.toFixed(1)));
+document.querySelectorAll("#editor [data-t]").forEach((b) => { b.onclick = () => { $("edTemp").value = Number(b.dataset.t).toFixed(1); }; });
+$("edCancel").onclick = closePanels;
+$("edSave").onclick = () => {
+  const day = draft[curDay], last = sel === day.length - 1;
+  const from = sel ? minutes($("edFrom").value) : 0, to = last ? 1440 : minutes($("edTo").value);
+  if (!setBlock(day, sel, from, to, Number($("edTemp").value))) { $("edErr").textContent = "Vrijeme se preklapa sa susjednim razdobljem"; return; }
+  sendSched(draft);
 };
-$("delBlock").onclick = () => { if (sel > 0) { sched[curDay].splice(sel, 1); sel--; changed(); } };
-$("copyDay").onclick = () => { const src = sched[curDay]; for (const d of [1, 2, 3, 4, 5]) sched[d] = src.map((b) => ({ ...b })); changed(); };
-$("saveSched").onclick = () => { if (pub("sched", formatSched(sched))) { edited = false; $("schedMsg").textContent = "Poslano"; renderSched(); } };
+$("edDel").onclick = () => { if (sel > 0) { draft[curDay].splice(sel, 1); sendSched(draft); } };
+$("addBlock").onclick = () => {  // splits the longest period in the middle
+  const next = copyOfSched(), day = next[curDay];
+  let best = 0;
+  day.forEach((b, i) => { if (endOf(day, i) - b.m > endOf(day, best) - day[best].m) best = i; });
+  const m = day[best].m + Math.floor((endOf(day, best) - day[best].m) / 10) * 5;
+  if (m <= day[best].m) return toast("Nema mjesta za novo razdoblje");
+  day.splice(best + 1, 0, { m, t: day[best].t });
+  openEditor(best + 1, next);
+};
+$("copyOpen").onclick = () => {
+  closePanels(); copyMask = 0;
+  $("copyTitle").textContent = "Kopiraj " + DAY_SHORT[curDay] + " na:";
+  const box = $("copyDays"); box.replaceChildren();
+  for (const d of DAY_ORDER) {
+    const b = el("button", "btn", DAY_SHORT[d]); b.dataset.day = d; b.disabled = d === curDay;
+    b.onclick = () => { copyMask ^= 1 << d; paintCopy(); };
+    box.append(b);
+  }
+  $("copyBox").hidden = false; $("copyBox").scrollIntoView({ block: "nearest" });
+};
+document.querySelectorAll("#copyBox [data-mask]").forEach((b) => { b.onclick = () => { copyMask = Number(b.dataset.mask) & ~(1 << curDay); paintCopy(); }; });
+$("copyCancel").onclick = closePanels;
+$("copyGo").onclick = () => {
+  if (!copyMask) return toast("Odaberite barem jedan dan");
+  const next = copyOfSched();
+  for (let d = 0; d < 7; d++) if (copyMask >> d & 1) next[d] = next[curDay].map((b) => ({ ...b }));
+  sendSched(next);
+};
 const corr = (d) => { if (st) { const v = clamp(Math.round((st.tcor + d) * 10) / 10, -5, 5); if (pub("tcor", v.toFixed(1))) { st.tcor = v; renderSet(); } } };
 $("corrLess").onclick = () => corr(-0.1);
 $("corrMore").onclick = () => corr(0.1);

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src blob:; style-src 'self'; img-src 'self' data:; connect-src wss: ws://localhost:* ws://127.0.0.1:* https://api.open-meteo.com; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="theme-color" content="#12181B">
+<meta name="theme-color" content="#17181D">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
@@ -27,18 +27,30 @@
 
 <main id="app" hidden>
   <section id="tab-home">
-    <div class="row"><span id="hum" class="dim">Dnevni boravak</span><span id="conn" class="dim">spajanje…</span></div>
-    <div class="big"><span id="tInt">--</span><small id="tDec"></small></div>
-    <div id="status" class="status"></div>
-    <div class="pan row">
+    <div class="head">
+      <h1><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11V7h14v4M3 11h3v4h12v-4h3v7H3zM6 18v2M18 18v2"/></svg>Dnevni boravak</h1>
+      <span class="pill"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"/></svg><b id="hum">– % vlage</b></span>
+      <div class="when"><div id="clock"></div><div id="date" class="dim"></div></div>
+    </div>
+    <div id="conn" class="dim">spajanje…</div>
+    <div class="dialbox">
+      <svg id="dial" viewBox="0 0 280 250" aria-hidden="true"></svg>
+      <div class="reading">
+        <div class="dim cap">Temperatura</div>
+        <div id="temp">--</div>
+        <div id="chip">–</div>
+        <div id="status"></div>
+      </div>
+    </div>
+    <div class="pan row set">
       <button id="minus" class="btn step" aria-label="Hladnije">−</button>
-      <div class="mid"><div id="target" class="num">–</div><div class="dim">zadano</div></div>
+      <div class="mid"><div id="target" class="num">–</div><div class="dim cap">Zadano</div></div>
       <button id="plus" class="btn step" aria-label="Toplije">+</button>
     </div>
-    <div class="row">
-      <button id="boost" class="btn">Pojačaj 1 h</button>
-      <button id="away" class="btn">Odsutan</button>
-      <button id="modeBtn" class="btn">Način</button>
+    <div class="row tiles">
+      <button id="boost" class="btn tile"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-4 2-6 2 1 2 3 2 3s3-3 2-8z"/></svg><span>Pojačaj 1 h</span></button>
+      <button id="away" class="btn tile"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H4v16h6M9 12h11M16 8l4 4-4 4"/></svg><span>Odsutan</span></button>
+      <button id="modeBtn" class="btn tile"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 13V5a1.500 1.500 0 0 1 3 0v6h1a5 5 0 0 1 6 1l-1 6a4 4 0 0 1-4 3h-2l-6-7a1.500 1.500 0 0 1 2-2z"/></svg><span>Način</span></button>
     </div>
     <div id="modeBox" class="row" hidden>
       <button class="btn" data-mode="2">Raspored</button><button class="btn" data-mode="1">Ručno</button><button class="btn" data-mode="0">Isključeno</button>
@@ -47,10 +59,12 @@
       <label>Odsutan do datuma<input id="awayDate" type="date"></label>
       <div class="row"><button id="awayGo" class="btn on">Uključi</button><button id="awayInf" class="btn">Do otkazivanja</button></div>
     </div>
-    <div class="pan"><div class="dim">Sljedeća promjena</div><div id="next" class="mednum">–</div></div>
-    <div class="pan row">
-      <div><div id="outNow" class="mednum">–</div><div id="outPlace" class="dim">Mjesto se bira na termostatu</div></div>
-      <div id="clock" class="mednum"></div>
+    <div class="cards">
+      <div class="pan"><div class="dim">Sljedeća promjena</div><div id="next" class="mednum">–</div></div>
+      <div class="pan">
+        <div class="dim place"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6-7-6-11a6 6 0 0 1 12 0c0 4-6 11-6 11zM12 8a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg><span id="outPlace">Mjesto se bira na termostatu</span></div>
+        <div class="row"><div id="outNow" class="mednum">–</div><div class="right"><div id="sky"></div><div id="outRange" class="dim"></div></div></div>
+      </div>
     </div>
   </section>
 
@@ -62,13 +76,26 @@
 
   <section id="tab-sched" hidden>
     <div id="dayTabs" class="row tight"></div>
-    <div class="pan"><svg id="schedSvg" viewBox="0 0 330 150" role="img" aria-label="Raspored dana, dodirnite razdoblje"></svg></div>
-    <div class="pan row"><button id="startLess" class="btn step small" aria-label="Ranije">−</button><span id="startText"></span><button id="startMore" class="btn step small" aria-label="Kasnije">+</button></div>
-    <div class="pan row"><button id="tempLess" class="btn step small" aria-label="Hladnije">−</button><span id="tempText"></span><button id="tempMore" class="btn step small" aria-label="Toplije">+</button></div>
-    <div class="row"><button id="addBlock" class="btn">Dodaj razdoblje</button><button id="delBlock" class="btn">Obriši</button></div>
-    <div class="row"><button id="copyDay" class="btn">Kopiraj na pon–pet</button></div>
-    <div class="row"><button id="saveSched" class="btn">Spremi na termostat</button></div>
-    <p id="schedMsg" class="dim" role="status"></p>
+    <div class="pan"><svg id="schedSvg" viewBox="0 0 330 50" role="img" aria-label="Raspored dana"></svg></div>
+    <div id="periods"></div>
+    <div id="editor" class="pan" hidden>
+      <b id="edTitle"></b>
+      <div class="row"><label>Od<input id="edFrom" type="time" step="300"></label><label>Do<input id="edTo" type="time" step="300"></label></div>
+      <label>Temperatura<select id="edTemp"></select></label>
+      <div class="row"><button class="btn" data-t="21">Ugodno
+21°</button><button class="btn" data-t="18">Štedljivo
+18°</button><button class="btn" data-t="17">Noću
+17°</button></div>
+      <p id="edErr" class="bad" role="alert"></p>
+      <div class="row"><button id="edDel" class="btn">Obriši</button><button id="edCancel" class="btn">Odustani</button><button id="edSave" class="btn on">Spremi</button></div>
+    </div>
+    <div class="row"><button id="addBlock" class="btn">+ Dodaj razdoblje</button><button id="copyOpen" class="btn">Kopiraj na dane</button></div>
+    <div id="copyBox" class="pan" hidden>
+      <b id="copyTitle"></b>
+      <div id="copyDays" class="row tight"></div>
+      <div class="row"><button class="btn" data-mask="62">Radni dani</button><button class="btn" data-mask="65">Vikend</button><button class="btn" data-mask="127">Svi dani</button></div>
+      <div class="row"><button id="copyCancel" class="btn">Odustani</button><button id="copyGo" class="btn on">Kopiraj</button></div>
+    </div>
   </section>
 
   <section id="tab-stats" hidden>
@@ -102,7 +129,7 @@
   </section>
 
   <nav id="tabs">
-    <button data-tab="home" class="on">Početna</button><button data-tab="wx">Prognoza</button><button data-tab="sched">Raspored</button><button data-tab="stats">Statistika</button><button data-tab="set">Postavke</button>
+    <button data-tab="home" class="on"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 3l9 8M5 10v10h5v-6h4v6h5V10"/></svg>Početna</button><button data-tab="wx"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 19h10a4 4 0 0 0 .5-8 6 6 0 0 0-11.300 1.500A3.300 3.300 0 0 0 7 19z"/></svg>Prognoza</button><button data-tab="sched"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M8 14h1M12 14h1M16 14h1M8 17h1M12 17h1"/></svg>Raspored</button><button data-tab="stats"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16h16M7 15l4-5 3 3 5-7M15 6h4v4"/></svg>Statistika</button><button data-tab="set"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4"/></svg>Postavke</button>
   </nav>
 </main>
 <div id="toast" role="status" aria-live="polite"></div>
