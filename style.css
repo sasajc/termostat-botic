@@ -50,6 +50,8 @@ svg text.val{fill:var(--fg)}
 #editor label{flex:1;margin:0}
 select{width:100%;min-height:44px;background:var(--pan);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:10px}
 #wxDays{display:flex;flex-direction:column;gap:12px}
+#placeForm{margin-top:10px}#placeForm input{flex:1}#placeForm .narrow{flex:0 0 90px;min-height:44px}
+#placeList{display:flex;flex-direction:column;gap:6px;margin-top:8px}#placeList .btn{min-height:48px}
 nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);max-width:480px;margin:0 auto}
 nav button{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;background:none;border:0;padding:10px 0 12px;font-size:12px;color:var(--dim);cursor:pointer}
 nav button.on{color:var(--fg);background:var(--pan);box-shadow:inset 0 3px var(--heat)}nav button.on .ic{color:var(--heat)}
