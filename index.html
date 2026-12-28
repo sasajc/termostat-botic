@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src blob:; style-src 'self'; img-src 'self' data:; connect-src wss: ws://localhost:* ws://127.0.0.1:* https://api.open-meteo.com; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src blob:; style-src 'self'; img-src 'self' data:; connect-src wss: ws://localhost:* ws://127.0.0.1:* https://api.open-meteo.com https://geocoding-api.open-meteo.com; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#17181D">
 <link rel="manifest" href="manifest.webmanifest">
@@ -123,7 +123,10 @@
     <div class="pan row"><span>Korekcija senzora</span><span class="stepper"><button id="corrLess" class="btn step small" aria-label="Manje">−</button><b id="corr">–</b><button id="corrMore" class="btn step small" aria-label="Više">+</button></span></div>
     <div class="pan row"><span>Zaštita od smrzavanja</span><span class="stepper"><button id="frostLess" class="btn step small" aria-label="Manje">−</button><b id="frost">–</b><button id="frostMore" class="btn step small" aria-label="Više">+</button></span></div>
     <div class="pan row"><span>Predgrijavanje</span><button id="preOn" class="btn narrow">–</button></div>
-    <div class="pan"><div>Mjesto</div><div id="placeName" class="dim">nije odabrano</div></div>
+    <div class="pan"><div>Mjesto</div><div id="placeName" class="dim">nije odabrano</div>
+      <form id="placeForm" class="row"><input id="placeQuery" maxlength="30" placeholder="Upišite naziv mjesta" aria-label="Naziv mjesta"><button class="btn narrow">Traži</button></form>
+      <div id="placeList"></div>
+    </div>
     <div class="pan"><div>Termostat</div><div id="info" class="dim"></div></div>
     <div class="row"><button id="logout" class="btn">Odjava</button></div>
   </section>

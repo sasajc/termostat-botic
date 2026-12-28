@@ -116,6 +116,26 @@ async function fetchWeather() {
   } catch (e) { /* keep the previous data */ }
 }
 
+// the thermostat stores the chosen place and publishes it back; its name field holds 39 bytes
+function shortName(name) {
+  let n = name.replace(/["\\]/g, "");
+  while (new TextEncoder().encode(n).length > 39) n = n.slice(0, -1);
+  return n;
+}
+async function searchPlace(q) {
+  const list = $("placeList");
+  list.replaceChildren(el("p", "dim", "Tražim…"));
+  try {
+    const found = (await getJson("https://geocoding-api.open-meteo.com/v1/search?count=5&language=hr&name=" + encodeURIComponent(q))).results || [];
+    list.replaceChildren(...found.map((p) => {
+      const b = el("button", "btn", p.name + (p.admin1 ? ", " + p.admin1 : "") + (p.country_code ? " (" + p.country_code + ")" : ""));
+      b.onclick = () => { if (pub("place", p.latitude.toFixed(4) + "," + p.longitude.toFixed(4) + "," + shortName(p.name))) { list.replaceChildren(); $("placeQuery").value = ""; toast("Mjesto poslano termostatu"); } };
+      return b;
+    }));
+    if (!found.length) list.replaceChildren(el("p", "dim", "Nema takvog mjesta"));
+  } catch (e) { list.replaceChildren(el("p", "bad", "Pretraga nije uspjela")); }
+}
+
 // ---------- pages ----------
 function render() {
   const up = client && client.connected;
@@ -356,6 +376,7 @@ function renderSet() {
 }
 
 // ---------- wiring ----------
+$("placeForm").onsubmit = (e) => { e.preventDefault(); const q = $("placeQuery").value.trim(); if (q.length > 1) searchPlace(q); };
 $("tabs").onclick = (e) => {
   const hit = e.target.closest("button"); if (!hit) return;
   const t = hit.dataset.tab;
