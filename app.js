@@ -365,6 +365,17 @@ function renderWeek() {
   }
 }
 
+let latest = null;  // version of the published thermostat program
+async function fetchLatest() {
+  try { latest = String((await (await fetch("firmware/version.json", { cache: "no-store" })).json()).fw); renderSet(); } catch (e) { /* none published */ }
+}
+function renderUpdate() {
+  const busy = st.ota === "busy", newer = !!latest && st.fw !== latest;
+  $("fwInfo").textContent = busy ? "nadogradnja u tijeku, pričekajte nekoliko minuta"
+    : "verzija " + st.fw + (st.ota === "fail" ? " · nadogradnja nije uspjela" : st.ota === "rollback" ? " · nova verzija nije valjala, vraćena je prethodna" : newer ? " · dostupna " + latest : "");
+  $("update").hidden = busy || !newer || st.ota === undefined;  // an old program has no remote update
+}
+
 function renderSet() {
   $("placeName").textContent = place ? place.name : "nije odabrano";
   $("frost").textContent = presets ? num(presets[2]) + "°" : "–";
@@ -372,6 +383,7 @@ function renderSet() {
   $("corr").textContent = (st.tcor > 0 ? "+" : "") + num(st.tcor) + "°";
   $("preOn").textContent = st.preon ? "Uključeno" : "Isključeno"; $("preOn").classList.toggle("on", !!st.preon);
   const seen = st.ts > 1.7e9 ? "zadnje javljanje " + new Date(st.ts * 1000).toLocaleTimeString("hr") : "";
+  renderUpdate();
   $("info").textContent = (online ? "spojen" : "nije spojen") + " · relej " + (st.act ? "spojen" : "ne odgovara") + " · Wi-Fi " + st.rssi + " dBm · " + seen;
 }
 
@@ -385,7 +397,7 @@ $("tabs").onclick = (e) => {
   window.scrollTo(0, 0);
 };
 $("statTabs").onclick = (e) => { const s = e.target.dataset.s; if (s !== undefined) { statTab = Number(s); renderStats(); } };
-$("histSvg").onpointerdown = (e) => {
+$("histSvg").onpointerdown = $("histSvg").onpointermove = (e) => {  // tap, or slide along the graph
   if (!hist) return;
   const r = $("histSvg").getBoundingClientRect(), x = clamp((e.clientX - r.left) * 330 / r.width, G.l, G.r);
   pick = hist.ts - (G.r - x) / (G.r - G.l) * 86400000;
@@ -455,11 +467,15 @@ const frost = (d) => { if (presets) { const p = [presets[0], presets[1], clamp(p
 $("frostLess").onclick = () => frost(-0.5);
 $("frostMore").onclick = () => frost(0.5);
 $("preOn").onclick = () => { if (st && pub("preheat", st.preon ? 0 : 1)) { st.preon = !st.preon; renderSet(); } };
+$("update").onclick = () => {
+  if (confirm("Nadograditi program termostata? Grijanje je isključeno dok traje.") && pub("update", 1)) { st.ota = "busy"; renderSet(); }
+};
 $("logout").onclick = () => {
   if (client) client.end(true);
   try { localStorage.removeItem(STORE + "pass"); sessionStorage.removeItem(STORE + "pass"); } catch (e) { /* ignore */ }
   showLogin();
 };
+$("showPass").onchange = () => { $("pass").type = $("showPass").checked ? "text" : "password"; };
 $("loginForm").onsubmit = (e) => {
   e.preventDefault();
   const url = $("url").value.trim(), user = $("user").value.trim(), pass = $("pass").value, id = $("devid").value.trim();
@@ -471,6 +487,7 @@ $("loginForm").onsubmit = (e) => {
   connect(url, user, pass, id);
 };
 setInterval(fetchWeather, 15 * 60000);
+setInterval(fetchLatest, 10 * 60000); fetchLatest();
 setInterval(renderHome, 15000);
 
 (function init() {

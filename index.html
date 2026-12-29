@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src blob:; style-src 'self'; img-src 'self' data:; connect-src wss: ws://localhost:* ws://127.0.0.1:* https://api.open-meteo.com https://geocoding-api.open-meteo.com; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src blob:; style-src 'self'; img-src 'self' data:; connect-src 'self' wss: ws://localhost:* ws://127.0.0.1:* https://api.open-meteo.com https://geocoding-api.open-meteo.com; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#17181D">
 <link rel="manifest" href="manifest.webmanifest">
@@ -19,6 +19,7 @@
     <label>Korisnik<input id="user" required autocomplete="username"></label>
     <label>Lozinka<input id="pass" type="password" required autocomplete="current-password"></label>
     <label>ID uređaja<input id="devid" required value="botic"></label>
+    <label class="inline"><input id="showPass" type="checkbox"> Prikaži lozinku</label>
     <label class="inline"><input id="remember" type="checkbox"> Zapamti lozinku na ovom uređaju</label>
     <button class="btn on">Spoji</button>
     <p id="loginErr" class="bad" role="alert"></p>
@@ -128,6 +129,7 @@
       <div id="placeList"></div>
     </div>
     <div class="pan"><div>Termostat</div><div id="info" class="dim"></div></div>
+    <div class="pan row"><div><div>Program</div><div id="fwInfo" class="dim">–</div></div><button id="update" class="btn narrow" hidden>Nadogradi</button></div>
     <div class="row"><button id="logout" class="btn">Odjava</button></div>
   </section>
 
